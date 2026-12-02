@@ -161,6 +161,56 @@ class StreamParserTest {
         }
     }
 
+    @Test void interleavedStreamsDoNotShareErrors() throws IOException {
+        Parser parser = Parser.htmlParser().setTrackErrors(10);
+        try (StreamParser first = new StreamParser(parser).parse("<table><x-a value=first-secret>One</x-a></table>", "");
+             StreamParser second = new StreamParser(parser).parse("<table><x-b value=second>Two</x-b></table>", "")) {
+            first.complete();
+            second.complete();
+
+            String errors = parser.getErrors().toString();
+            assertEquals(3, parser.getErrors().size());
+            assertTrue(errors.contains("second"));
+            assertFalse(errors.contains("first-secret"));
+        }
+    }
+
+    @Test void parserReuseDoesNotChangeStreamErrors() throws IOException {
+        Parser parser = Parser.htmlParser().setTrackErrors(10);
+        try (StreamParser streamer = new StreamParser(parser).parse("<p>One</span></p><p>Two</div></p>", "")) {
+            assertEquals("One", streamer.expectFirst("p").text());
+            parser.parseInput("<p>Other</em>", "");
+            assertEquals(1, parser.getErrors().size());
+            assertTrue(parser.getErrors().get(0).toString().contains("</em>"));
+
+            streamer.complete();
+            String errors = parser.getErrors().toString();
+            assertEquals(1, parser.getErrors().size());
+            assertFalse(errors.contains("</span>"));
+            assertFalse(errors.contains("</div>"));
+        }
+    }
+
+    @Test void streamParserErrorsAreIsolated() throws IOException {
+        Parser parser = Parser.htmlParser().setTrackErrors(10);
+        try (StreamParser first = new StreamParser(parser).parse("<p>One</span></p>", "");
+             StreamParser second = new StreamParser(parser).parse("<p>Two</div></p>", "")) {
+            first.complete();
+            second.complete();
+
+            assertEquals(1, first.getErrors().size());
+            assertTrue(first.getErrors().get(0).toString().contains("</span>"));
+            assertEquals(1, second.getErrors().size());
+            assertTrue(second.getErrors().get(0).toString().contains("</div>"));
+            assertSame(second.getErrors(), parser.getErrors());
+
+            parser.parseInput("<p>Other</em>", "");
+            assertEquals(1, first.getErrors().size());
+            assertEquals(1, second.getErrors().size());
+            assertTrue(parser.getErrors().get(0).toString().contains("</em>"));
+        }
+    }
+
     @Test void iteratorEmptyBeforeParse() {
         try (StreamParser streamer = new StreamParser(Parser.htmlParser())) {
             Iterator<Element> iterator = streamer.iterator();

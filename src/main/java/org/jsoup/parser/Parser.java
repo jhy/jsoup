@@ -27,6 +27,7 @@ public class Parser implements Cloneable {
 
     private final TreeBuilder treeBuilder;
     private ParseErrorList errors;
+    private volatile ParseErrorList lastErrors;
     private ParseSettings settings;
     private boolean trackPosition = false;
     private @Nullable TagSet tagSet;
@@ -41,6 +42,7 @@ public class Parser implements Cloneable {
         this.treeBuilder = treeBuilder;
         settings = treeBuilder.defaultSettings();
         errors = ParseErrorList.noTracking();
+        lastErrors = errors;
         maxDepth = treeBuilder.defaultMaxDepth();
     }
 
@@ -61,6 +63,7 @@ public class Parser implements Cloneable {
     private Parser(Parser copy) {
         treeBuilder = copy.treeBuilder.newInstance(); // because extended
         errors = new ParseErrorList(copy.errors); // only copies size, not contents
+        lastErrors = errors;
         settings = new ParseSettings(copy.settings);
         trackPosition = copy.trackPosition;
         maxDepth = copy.maxDepth;
@@ -167,6 +170,7 @@ public class Parser implements Cloneable {
      */
     public Parser setTrackErrors(int maxErrors) {
         errors = maxErrors > 0 ? ParseErrorList.tracking(maxErrors) : ParseErrorList.noTracking();
+        lastErrors = errors;
         return this;
     }
 
@@ -176,7 +180,13 @@ public class Parser implements Cloneable {
      * @see #setTrackErrors(int)
      */
     public ParseErrorList getErrors() {
-        return errors;
+        return lastErrors;
+    }
+
+    ParseErrorList errorsFor(TreeBuilder builder) {
+        ParseErrorList list = builder == treeBuilder ? errors : new ParseErrorList(errors);
+        lastErrors = list;
+        return list;
     }
 
     /**
@@ -312,6 +322,7 @@ public class Parser implements Cloneable {
         HtmlTreeBuilder treeBuilder = new HtmlTreeBuilder();
         Parser parser = new Parser(treeBuilder);
         parser.errors = errorList;
+        parser.lastErrors = errorList;
         return treeBuilder.parseFragment(new StringReader(fragmentHtml), context, baseUri, parser);
     }
 

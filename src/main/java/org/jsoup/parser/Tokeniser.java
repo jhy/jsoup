@@ -62,7 +62,7 @@ final class Tokeniser {
         endPending = new Token.EndTag(treeBuilder);
         xmlDeclPending = new Token.XmlDecl(treeBuilder);
         this.reader = treeBuilder.reader;
-        this.errors = treeBuilder.parser.getErrors();
+        this.errors = treeBuilder.errors;
     }
 
     /** Returns the next token for tree construction. */
