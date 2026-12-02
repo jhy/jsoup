@@ -403,8 +403,8 @@ public class HtmlTreeBuilder extends TreeBuilder {
     }
 
     void error(HtmlTreeBuilderState state) {
-        if (parser.getErrors().canAddError())
-            parser.getErrors().add(new ParseError(reader, "Unexpected %s token [%s] when in state [%s]",
+        if (errors.canAddError())
+            errors.add(new ParseError(reader, "Unexpected %s token [%s] when in state [%s]",
                 currentToken.tokenType(), currentToken, state));
     }
 
@@ -501,7 +501,7 @@ public class HtmlTreeBuilder extends TreeBuilder {
             formElement.addElement(el); // connect form controls to their form element
 
         // in HTML, the xmlns attribute if set must match what the parser set the tag's namespace to
-        if (parser.getErrors().canAddError() && el.hasAttr("xmlns") && !el.attr("xmlns").equals(el.tag().namespace()))
+        if (errors.canAddError() && el.hasAttr("xmlns") && !el.attr("xmlns").equals(el.tag().namespace()))
             error("Invalid xmlns attribute [%s] on tag [%s]", el.attr("xmlns"), el.tagName());
 
         insertNode(el, currentElOrDoc());

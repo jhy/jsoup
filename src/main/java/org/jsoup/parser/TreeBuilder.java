@@ -27,6 +27,7 @@ abstract class TreeBuilder {
     Document doc; // current doc we are building into
     final ArrayList<Element> stack = new ArrayList<>(); // open elements only; the document is never on this stack
     String baseUri; // current base uri, for creating new elements
+    ParseErrorList errors = ParseErrorList.noTracking();
     Token currentToken; // currentToken is used for error and source position tracking. Null at start of fragment parse
     ParseSettings settings;
     TagSet tagSet; // the tags we're using in this parse
@@ -53,7 +54,8 @@ abstract class TreeBuilder {
         trackSourceRange = parser.isTrackPosition();
         reader.trackNewlines(parser.isTrackErrors() || trackSourceRange);
         lineMap = trackSourceRange ? reader.lineMap() : null;
-        if (parser.isTrackErrors()) parser.getErrors().clear();
+        errors = parser.errorsFor(this);
+        if (parser.isTrackErrors()) errors.clear();
         tokeniser = new Tokeniser(this);
         stack.clear();
         stack.ensureCapacity(32);
@@ -315,7 +317,6 @@ abstract class TreeBuilder {
      * @param args template arguments
      */
     void error(String msg, Object... args) {
-        ParseErrorList errors = parser.getErrors();
         if (errors.canAddError())
             errors.add(new ParseError(reader, msg, args));
     }

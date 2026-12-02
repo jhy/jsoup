@@ -186,6 +186,10 @@ public class StreamParser implements Closeable {
         return document;
     }
 
+    public ParseErrorList getErrors() {
+        return treeBuilder.errors;
+    }
+
     /**
      Runs the parser until the input is fully read, and returns the completed Document.
      @return the completed Document
