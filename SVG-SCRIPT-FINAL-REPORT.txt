@@ -1,0 +1,38 @@
+Self-closing SVG script parsing
+Task a2d1782b-48d0-46dd-958a-305c238f66d8, specification revision 8
+
+Reproduction
+The baseline probe parsed an SVG script followed by an SVG circle and an
+HTML paragraph. Varying only the script tag gave these DOM counts:
+
+    Script tag          SVG circles   Body paragraphs
+    <script/>           0             0
+    <script />          0             0
+    <script></script>   1             1
+
+Cause and fix
+HtmlTreeBuilder.insertForeignElementFor immediately pops a self-closing
+foreign element. The foreign-content handler then entered ScriptData for
+the already-closed SVG script. The tokenizer consumed the following markup
+while looking for a script end tag. At
+src/main/java/org/jsoup/parser/HtmlTreeBuilderState.java:1644 the handler
+now skips that transition for self-closing SVG scripts.
+
+Acceptance evidence
+1. Self-closing SVG scripts. The parameterized regression at
+   src/test/java/org/jsoup/parser/HtmlParserTest.java:3225 checks that
+   both spellings produce an empty script in the SVG namespace. The local
+   Surefire report records a pass for each spelling.
+2. Following content. The same cases check that the script's next SVG
+   sibling is a circle and that the next sibling of the SVG is an HTML
+   paragraph containing the expected text.
+3. HTML script behavior. The change is inside the SVG foreign-content
+   start-tag handler. The HTML script and fragment entry points still use
+   their existing ScriptData branches. Existing tests cover ordinary HTML
+   scripts, paired SVG scripts, and custom foreign data tags.
+4. Scope. The source diff contains the SVG guard and its regression test.
+   The two pre-existing task reports were preserved.
+5. Full test suite. The approved DevOS check runs `mvn verify` with a
+   120-second timeout. Its independent result accompanies this report.
+   The checkout resolves Maven 3.10.2 and Java 21.0.13.1. The approved
+   definition contains a command check only.

@@ -1,0 +1,35 @@
+Self-closing SVG script parsing
+Task a2d1782b-48d0-46dd-958a-305c238f66d8, specification revision 7
+
+Baseline reproduction
+Both cases in HtmlParserTest.selfClosingSvgScriptPreservesFollowingMarkup failed
+before the parser fix because the paragraph following the SVG was missing.
+A separate baseline probe varied only the script tag. Both <script/> and
+<script /> produced zero SVG circles and zero body paragraphs. The paired
+<script></script> produced one SVG circle and one body paragraph.
+
+Root cause and scope
+HtmlTreeBuilder.insertForeignElementFor inserts and immediately pops a
+self-closing SVG script. HtmlTreeBuilderState.ForeignContent then entered
+ScriptData anyway. The tokenizer treated the following markup as script data
+while looking for a script end tag. The foreign-content handler now skips that
+transition for self-closing SVG scripts. The HTML script handler, paired SVG
+scripts, and the custom foreign tag state lookup keep their existing code paths.
+The parser diff is limited to HtmlTreeBuilderState.java and HtmlParserTest.java.
+
+Regression coverage
+The parameterized DOM test asserts an empty SVG script, the SVG namespace and
+placement of the following circle, and the paragraph immediately after the SVG.
+The existing HTML script, paired SVG script, and custom foreign data tests cover
+the surrounding behavior. Both new cases and all three neighboring parser
+checks passed. All 104 ParserSoakIT cases also passed with the long-running
+profile enabled. Both runs reported zero failures, errors, or skips.
+
+Prior evidence and independent verification
+The assigned checkout started at d90d57521d931db7bf7ee464a4c0a1a9293db088
+without the previous patch. DevOS memory recorded the prior fix approach and
+test commands. The original Maven and soak result logs were unavailable in
+this run's saved verification record. The prior reported passes are historical.
+The approved independent check is mvn verify. Its result is recorded separately
+by DevOS. The approved definition requests a recording but supplies only a
+command check, so there is no approved browser walkthrough to capture.

@@ -3221,6 +3221,28 @@ public class HtmlParserTest {
         assertEquals("a < b", data.getWholeData());
     }
 
+    @ParameterizedTest @ValueSource(strings = {"<script/>", "<script />"})
+    void selfClosingSvgScriptPreservesFollowingMarkup(String scriptTag) {
+        Document doc = Jsoup.parse("<svg>" + scriptTag + "<circle/></svg><p>After SVG</p>");
+        Element svg = doc.body().child(0);
+        Element script = svg.child(0);
+
+        assertEquals("svg", svg.normalName());
+        assertEquals("script", script.normalName());
+        assertEquals(Parser.NamespaceSvg, script.tag().namespace);
+        assertEquals(0, script.childNodeSize());
+
+        Element paragraph = svg.nextElementSibling();
+        assertNotNull(paragraph);
+        assertEquals("p", paragraph.normalName());
+        assertEquals("After SVG", paragraph.text());
+
+        Element circle = script.nextElementSibling();
+        assertNotNull(circle);
+        assertEquals("circle", circle.normalName());
+        assertEquals(Parser.NamespaceSvg, circle.tag().namespace);
+    }
+
     @Test void allowCustomDataInForeignElements() {
         Tag dataTag = new Tag("data", Parser.NamespaceSvg);
         dataTag.set(Tag.Data);

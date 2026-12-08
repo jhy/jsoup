@@ -1640,8 +1640,9 @@ enum HtmlTreeBuilderState {
                     // Any other start:
                     String namespace = tb.currentElNs();
                     tb.insertForeignElementFor(start, namespace);
-                    // (self-closing handled in insert)
-                    // if self-closing svg script -- level and execution elided
+                    // Insertion already closes self-closing SVG scripts.
+                    if (start.isSelfClosing() && namespace.equals(Parser.NamespaceSvg) && start.normalName.equals("script"))
+                        break;
 
                     // seemingly not in spec, but as browser behavior, get into ScriptData state for svg script; and allow custom data tags
                     TokeniserState textState = tb.tagFor(start.tagName.value(), start.normalName, namespace, tb.settings).textState();
