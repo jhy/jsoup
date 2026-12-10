@@ -12,6 +12,7 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.charset.UnsupportedCharsetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -447,4 +448,109 @@ public class DataUtilTest {
         assertEquals("Two", doc.body().text());
     }
 
+    static class FailingInput extends InputStream {
+        final IOException failure = new IOException("test read failure");
+        int closeCalls;
+
+        @Override public int read() throws IOException {
+            throw failure;
+        }
+
+        @Override public void close() {
+            closeCalls++;
+        }
+    }
+
+    @Test
+    void closesInputStreamOnReadFailure() {
+        FailingInput input = new FailingInput();
+
+        IOException exception = assertThrows(IOException.class, () -> {
+            Jsoup.parse(input, null, "");
+        });
+
+        assertSame(input.failure, exception);
+        assertEquals(1, input.closeCalls);
+    }
+
+    static class TrackingInput extends ByteArrayInputStream {
+        int closeCalls;
+
+        TrackingInput(byte[] input) {
+            super(input);
+        }
+
+        @Override public void close() {
+            closeCalls++;
+        }
+    }
+
+    @Test
+    void closesInputStreamOnUnsupportedCharset() {
+        TrackingInput input = new TrackingInput(new byte[] {65, 66, 67});
+
+        assertThrows(UnsupportedCharsetException.class, () -> {
+            Jsoup.parse(input, "x-jsoup-test-unknown", "");
+        });
+
+        assertEquals(1, input.closeCalls);
+    }
+
+    static class FailingCloseInput extends ByteArrayInputStream {
+        int closeCalls;
+        FailingCloseInput(byte[] input) {
+            super(input);
+        }
+
+        final IOException exception = new IOException("Close Error");
+
+        @Override
+        public void close() throws IOException {
+            closeCalls++;
+            throw exception;
+        }
+    }
+
+    @Test
+    void failedCloseStreamThrowsException() {
+        FailingCloseInput input = new FailingCloseInput(new byte[] {65, 66, 67});
+
+        IOException exception = assertThrows(IOException.class, () -> {
+            Jsoup.parse(input, null, "");
+        });
+
+        assertSame(input.exception, exception);
+        assertEquals(1, input.closeCalls);
+    }
+
+    private static class FailingReadAndCloseInput extends InputStream {
+        final IOException readFailure = new IOException("read failed");
+        final IOException closeFailure = new IOException("close failed");
+        int closeCalls;
+
+        @Override public int read() throws IOException {
+            throw readFailure;
+        }
+
+        @Override public void close() throws IOException {
+            closeCalls++;
+            throw closeFailure;
+        }
+    }
+
+    @Test
+    void failedReadAndCloseStreamSuppressesClose() {
+        final FailingReadAndCloseInput input = new FailingReadAndCloseInput();
+
+        IOException exception = assertThrows(IOException.class, () -> {
+            Jsoup.parse(input, null, "");
+        });
+
+        Throwable[] suppressed = exception.getSuppressed();
+
+        assertEquals(1, suppressed.length);
+        assertSame(input.readFailure, exception);
+        assertSame(input.closeFailure, suppressed[0]);
+        assertEquals(1, input.closeCalls);
+    }
 }

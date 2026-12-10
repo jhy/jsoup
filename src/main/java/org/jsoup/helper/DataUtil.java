@@ -223,16 +223,16 @@ public final class DataUtil {
     static Document parseInputStream(@Nullable ControllableInputStream input, @Nullable String charsetName, String baseUri, Parser parser) throws IOException {
         if (input == null) return new Document(baseUri); // empty body
 
-        final Document doc;
-        CharsetDoc charsetDoc = null;
-        try {
-            charsetDoc = detectCharset(input, charsetName, baseUri, parser);
-            doc = parseInputStream(charsetDoc, baseUri, parser);
-        } finally {
-            if (charsetDoc != null)
-                charsetDoc.input.close();
+        try (ControllableInputStream stream = input) {
+            CharsetDoc charsetDoc = detectCharset(stream, charsetName, baseUri, parser);
+
+            stream.allowClose(false);
+            try {
+                return parseInputStream(charsetDoc, baseUri, parser);
+            } finally {
+                stream.allowClose(true);
+            }
         }
-        return doc;
     }
 
     private static final Evaluator metaCharset = Selector.evaluatorOf("meta[http-equiv=content-type], meta[charset]");
@@ -304,8 +304,8 @@ public final class DataUtil {
                 foundCharset = foundCharset.trim().replaceAll("[\"']", "");
                 charsetName = foundCharset;
                 doc = null;
-            } else if (reuseDocIfFullyRead && input.baseReadFully()) { // keep the current parse if the caller can use a fully read doc
-                input.close(); // the parser tried to close it
+            } else if (reuseDocIfFullyRead && input.baseReadFully()) {
+                // keep the current parse; the caller closes the input
             } else {
                 doc = null;
             }
