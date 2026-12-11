@@ -32,11 +32,15 @@ final class UrlBuilder {
 
     URL build() {
         try {
+            String host = decodePart(u.getHost()); // decoded so that an escaped IDN can be puny-coded
+            if (containsAny(host, authorityDelimiters))
+                return u; // the decoded host would split the authority and move the host; keep the URL as supplied
+
             // use the URI class to encode non-ascii in path
             URI uri = new URI(
                 u.getProtocol(),
                 u.getUserInfo(),
-                IDN.toASCII(decodePart(u.getHost())), // puny-code
+                IDN.toASCII(host), // puny-code
                 u.getPort(),
                 null, null, null // path, query and fragment appended later so as not to encode
             );
@@ -81,6 +85,16 @@ final class UrlBuilder {
         } catch (UnsupportedEncodingException e) {
             throw new RuntimeException(e); // wtf!
         }
+    }
+
+    // in a host, these start the userinfo / path / query / fragment, so would repartition the authority:
+    private static final String authorityDelimiters = "@/?#";
+
+    private static boolean containsAny(String s, String chars) {
+        for (int i = 0; i < s.length(); i++) {
+            if (chars.indexOf(s.charAt(i)) != -1) return true;
+        }
+        return false;
     }
 
     private static final String unsafeCharacters = "<>\"{}|\\^[]`#";

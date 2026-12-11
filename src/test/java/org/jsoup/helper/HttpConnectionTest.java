@@ -412,6 +412,36 @@ public class HttpConnectionTest {
         assertEquals(puny, req.url().toExternalForm());
     }
 
+    @Test void supportsEscapedIdn() throws MalformedURLException {
+        // an escaped IDN host is still unescaped and puny-coded
+        String escaped = "https://www.%E6%B5%8B%E8%AF%95.%E6%B5%8B%E8%AF%95/foo.html?bar";
+        String puny = "https://www.xn--0zwm56d.xn--0zwm56d/foo.html?bar";
+
+        Connection con = Jsoup.connect(escaped);
+        assertEquals(puny, con.request().url().toExternalForm());
+
+        HttpConnection.Request req = new HttpConnection.Request();
+        req.url(new URL(escaped));
+        assertEquals(puny, req.url().toExternalForm());
+    }
+
+    @ParameterizedTest @ValueSource(strings = {
+        "http://example.com%40evil.example/foo", // would become userinfo example.com, host evil.example
+        "http://example.com%2Fevil.example/foo", // would become host example.com, path /evil.example/foo
+        "http://example.com%3Fevil.example/foo", // would become host example.com, query evil.example/foo
+        "http://example.com%23evil.example/foo", // would become host example.com, fragment evil.example/foo
+    })
+    void escapedHostDelimitersDoNotMoveTheHost(String url) throws MalformedURLException {
+        // unescaping the host must not split the authority, or we would request a different host than the URL names
+        URL supplied = new URL(url);
+        assertEquals(supplied.getHost(), Jsoup.connect(url).request().url().getHost());
+
+        HttpConnection.Request req = new HttpConnection.Request();
+        req.url(supplied);
+        assertEquals(url, req.url().toExternalForm());
+        assertNull(req.url().getUserInfo());
+    }
+
     @Test public void validationErrorsOnExecute() throws IOException {
         Connection con = new HttpConnection();
         boolean urlThrew = false;

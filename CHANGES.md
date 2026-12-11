@@ -7,6 +7,7 @@
 
 ### Bug Fixes
 * Fixed `Element.shallowClone()`, `Document.shallowClone()`, and `Document.clone()` which could retain cached child elements from the original. After adding children to a shallow clone, `children()` could return the original's children instead of the clone's own. [#2638](https://github.com/jhy/jsoup/issues/2638)
+* HTTP request URL normalization no longer unescapes an authority delimiter into the host. A URL such as `http://example.com%40evil.example/` normalized to the host `evil.example`, so the request was made to a host that the supplied URL did not name.
 
 ## 1.24.1 (2026-Nov-03)
 
