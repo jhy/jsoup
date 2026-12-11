@@ -224,13 +224,13 @@ public final class DataUtil {
         if (input == null) return new Document(baseUri); // empty body
 
         final Document doc;
-        CharsetDoc charsetDoc = null;
         try {
-            charsetDoc = detectCharset(input, charsetName, baseUri, parser);
+            CharsetDoc charsetDoc = detectCharset(input, charsetName, baseUri, parser);
             doc = parseInputStream(charsetDoc, baseUri, parser);
         } finally {
-            if (charsetDoc != null)
-                charsetDoc.input.close();
+            // close even if charset detection failed (e.g. a read error or an unsupported charset), so the
+            // stream is not leaked. input is the same object held by the CharsetDoc, and close is idempotent.
+            input.close();
         }
         return doc;
     }

@@ -447,4 +447,44 @@ public class DataUtilTest {
         assertEquals("Two", doc.body().text());
     }
 
+    // counts close() calls and can optionally fail on the first read
+    private static class CloseCountingInputStream extends InputStream {
+        final IOException failure = new IOException("test read failure");
+        int closeCalls = 0;
+        private final byte[] data;
+        private int pos = 0;
+        private final boolean failOnRead;
+
+        CloseCountingInputStream(byte[] data, boolean failOnRead) {
+            this.data = data;
+            this.failOnRead = failOnRead;
+        }
+
+        @Override public int read() throws IOException {
+            if (failOnRead) throw failure;
+            return pos < data.length ? (data[pos++] & 0xff) : -1;
+        }
+
+        @Override public void close() {
+            closeCalls++;
+        }
+    }
+
+    @Test
+    void closesInputStreamWhenReadFailsDuringCharsetDetection() {
+        // https://github.com/jhy/jsoup/issues/2677
+        CloseCountingInputStream input = new CloseCountingInputStream(new byte[0], true);
+        IOException thrown = assertThrows(IOException.class, () -> Jsoup.parse(input, null, ""));
+        assertSame(input.failure, thrown); // original read failure is propagated
+        assertEquals(1, input.closeCalls); // and the stream is still closed
+    }
+
+    @Test
+    void closesInputStreamWhenCharsetIsUnsupported() {
+        // https://github.com/jhy/jsoup/issues/2677
+        CloseCountingInputStream input = new CloseCountingInputStream("<p>Hello</p>".getBytes(StandardCharsets.UTF_8), false);
+        assertThrows(java.nio.charset.UnsupportedCharsetException.class, () -> Jsoup.parse(input, "x-jsoup-not-a-charset", ""));
+        assertEquals(1, input.closeCalls);
+    }
+
 }
