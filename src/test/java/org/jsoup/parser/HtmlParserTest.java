@@ -3409,6 +3409,29 @@ public class HtmlParserTest {
             assertEquals("Two", paragraph.text());
         }
 
+        @Test void reconstructFormattingElementsAtDepthLimit() {
+            // https://github.com/jhy/jsoup/issues/2680
+            // Unclosed formatting elements stay in the active formatting list, then nesting past the
+            // depth limit saturates the stack, and a later tag (span) reconstructs them. Reconstructing
+            // while the stack is full used to prune the just-inserted elements mid-loop, shrinking the
+            // active formatting list under the index-based reconstruction and throwing an
+            // IndexOutOfBoundsException. It should instead parse without error.
+            StringBuilder html = new StringBuilder("<p><b><i></p>");
+            for (int i = 0; i < 8; i++) html.append("<div>");
+            html.append("<span></span>");
+
+            Parser parser = Parser.htmlParser().setMaxDepth(5);
+            Document doc = assertDoesNotThrow(() -> Jsoup.parse(html.toString(), "", parser));
+            assertNotNull(doc.selectFirst("span"));
+
+            // and the originally reported shape against the default depth limit (512)
+            StringBuilder deep = new StringBuilder("<html><body><p><b><i><u><em><strong><s><code></p>");
+            for (int i = 0; i < 600; i++) deep.append("<div>");
+            deep.append("<span></span>");
+            Document deepDoc = assertDoesNotThrow(() -> Jsoup.parse(deep.toString()));
+            assertNotNull(deepDoc.selectFirst("span"));
+        }
+
         @ParameterizedTest @ValueSource(strings = {"title", "textarea", "custom"})
         void recoversUnclosedRcData(String tagName) {
             // https://github.com/jhy/jsoup/issues/2640

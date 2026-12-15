@@ -1225,8 +1225,11 @@ public class HtmlTreeBuilder extends TreeBuilder {
                 break; // jump to 8, else continue back to 4
         }
         while(true) {
-            if (!skip) // step 7: on later than entry
+            if (!skip) { // step 7: on later than entry
+                if (pos + 1 >= formattingElements.size())
+                    break; // no later entry to reconstruct (the list shrank during insertion; see below)
                 entry = formattingElements.get(++pos);
+            }
             entry = Validate.expectNotNull(entry); // should not occur, as we break at last element
 
             // 8. create new element from element, 9 insert into current node, onto stack
@@ -1234,11 +1237,17 @@ public class HtmlTreeBuilder extends TreeBuilder {
             Element newEl = recreateElement(entry);
             doInsertElement(newEl);
 
-            // 10. replace entry with new entry
-            formattingElements.set(pos, newEl);
+            // doInsertElement may prune active formatting elements (e.g. via the max-depth limit), which
+            // removes entries from formattingElements and shifts indices. Replace the entry at its current
+            // position if it is still present, and resync pos so the iteration stays within bounds.
+            int idx = formattingElements.indexOf(entry);
+            if (idx < 0)
+                break; // this entry was pruned while inserting; nothing left to reconstruct
+            formattingElements.set(idx, newEl); // 10. replace entry with new entry
+            pos = idx;
 
             // 11
-            if (pos == size-1) // if not last entry in list, jump to 7
+            if (pos == formattingElements.size() - 1) // if not last entry in list, jump to 7
                 break;
         }
     }
